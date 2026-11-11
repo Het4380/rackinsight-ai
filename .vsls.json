@@ -1,0 +1,4 @@
+{
+  "gitignore": "hide",
+  "excludeFiles": [".env", "data/private/**"]
+}
