@@ -1,0 +1,30 @@
+[
+  {
+    "id": "PXE_BOOT_TIMEOUT",
+    "title": "PXE boot timeout",
+    "log_signatures": ["PXE-E32", "TFTP open timeout", "PXE-E11", "No boot filename received"],
+    "likely_causes": [
+      "Network cable or switch port problem between the tray and the PXE network",
+      "DHCP or TFTP server not responding or misconfigured",
+      "Wrong boot order or PXE disabled on the NIC",
+      "Tray NIC on the wrong VLAN"
+    ],
+    "required_evidence": [
+      "Is the tray powered on?",
+      "Is the BMC reachable (ping or web login)?",
+      "Is the link light on for the PXE NIC?"
+    ],
+    "checks": [
+      "Confirm NIC link status on the tray and the switch port",
+      "Check whether the tray received a DHCP lease",
+      "Confirm PXE is enabled and first in the boot order",
+      "Verify the switch port VLAN matches the PXE network"
+    ],
+    "corrective_actions": [
+      "Reseat or replace the network cable",
+      "Correct the boot order or enable PXE on the NIC",
+      "Escalate DHCP/TFTP server issues to the network engineer"
+    ],
+    "rerun_tests": ["OS Boot", "Network connectivity"]
+  }
+]
