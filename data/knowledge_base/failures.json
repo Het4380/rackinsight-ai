@@ -1,30 +1,454 @@
 [
   {
-    "id": "PXE_BOOT_TIMEOUT",
-    "title": "PXE boot timeout",
-    "log_signatures": ["PXE-E32", "TFTP open timeout", "PXE-E11", "No boot filename received"],
+    "id": "CT_MISSING_SERVER",
+    "title": "CT Validation",
+    "failure": "Expected 18 servers, found 17",
+    "phase": "VRX Validation / BVT",
+    "purpose": "Verify compute tray discovery, rack topology correctness, and physical-to-logical mapping",
+    "components": [
+      "Compute trays",
+      "Rack topology"
+    ],
     "likely_causes": [
-      "Network cable or switch port problem between the tray and the PXE network",
-      "DHCP or TFTP server not responding or misconfigured",
-      "Wrong boot order or PXE disabled on the NIC",
-      "Tray NIC on the wrong VLAN"
+      "Missing tray is powered off or failed to boot",
+      "Tray's BMC is not reachable on the management network, so it was not discovered",
+      "Tray serial/MAC in the VRX database does not match the physical tray (inventory or dedupe issue)",
+      "Tray installed in the wrong slot (physical-to-logical mapping mismatch)",
+      "Management cable or TOR port problem for that tray"
+    ],
+    "required_evidence": [
+      "Which tray position is missing from the discovered list?",
+      "Is the missing tray powered on with normal status LEDs?",
+      "Is the missing tray's BMC reachable (ping or web login)?",
+      "Did Check Scanned Rack Data and Sync VRX Database pass for this rack?"
+    ],
+    "checks": [
+      "Compare the expected tray list with the discovered list to find the missing slot",
+      "Check power and status LEDs on that tray",
+      "Ping the tray's BMC and check its management cable and TOR port link",
+      "Confirm the tray's serial and MAC in VRX match the physical tray in that slot"
+    ],
+    "corrective_actions": [
+      "Power on or reseat the missing tray",
+      "Reseat or replace the management cable, or move it to a working TOR port",
+      "Correct the inventory record, then rerun Sync VRX Database and Dedupe MAC Addresses",
+      "Escalate to an engineer if the tray is powered, cabled and correctly mapped but still not discovered"
+    ],
+    "rerun_tests": [
+      "Sync VRX Database and Dedupe MAC Addresses",
+      "CT Validation",
+      "Get Computes Data"
+    ],
+    "log_signatures": [
+      "Expected 18 servers, found 17",
+      "Server discovery incomplete",
+      "Compute tray missing",
+      "found 17"
+    ]
+  },
+  {
+    "id": "HOST_STUCK_POST",
+    "title": "Power Cycle Computes",
+    "failure": "Host stuck during POST",
+    "phase": "VRX Validation / BVT",
+    "purpose": "Verify boot reliability and power sequencing",
+    "components": [
+      "Compute trays",
+      "PowerShelf"
+    ],
+    "likely_causes": [
+      "Memory training failure or an unseated/faulty memory module",
+      "BIOS or BMC firmware mismatch, or an incomplete flash from the earlier firmware step",
+      "Unseated or faulty PCIe device or GPU",
+      "Corrupted BIOS settings",
+      "CPU or board hardware fault"
+    ],
+    "required_evidence": [
+      "Did Flash Compute Tray BMC BIOS and BIANCA pass on this tray?",
+      "What is the last POST code or BMC event log (SEL) entry shown?",
+      "Is only this tray stuck, or several trays?"
+    ],
+    "checks": [
+      "Read the POST code and SEL through the BMC",
+      "Confirm BIOS and BMC versions match the expected release",
+      "Look in the SEL for memory or PCIe errors",
+      "Power cycle once more to see if the hang repeats at the same point"
+    ],
+    "corrective_actions": [
+      "Re-flash BIOS if the version is wrong or the flash was incomplete",
+      "Reseat or replace the component named in the SEL",
+      "If several trays hang at the same point, suspect firmware or the power sequence and escalate",
+      "Escalate to an engineer if the SEL shows no clear cause or the hang repeats after re-flashing"
+    ],
+    "rerun_tests": [
+      "Power Cycle Computes",
+      "Get Firmware Info",
+      "Run Compute Inventory Memory Check Test"
+    ],
+    "log_signatures": [
+      "Host stuck during POST",
+      "stuck in POST",
+      "POST hang"
+    ]
+  },
+  {
+    "id": "COMPUTE_UNREACHABLE",
+    "title": "Get Computes Data",
+    "failure": "Compute node unreachable",
+    "phase": "L11 / L12 Test Sequence",
+    "purpose": "Confirm compute presence, BMC access, and health",
+    "components": [
+      "Compute nodes",
+      "BMCs"
+    ],
+    "likely_causes": [
+      "Tray is powered off or failed to boot",
+      "BMC is hung or not responding",
+      "Management cable or TOR port problem",
+      "Duplicate or wrong IP/MAC address for the tray",
+      "BMC is up but the host OS is down"
     ],
     "required_evidence": [
       "Is the tray powered on?",
-      "Is the BMC reachable (ping or web login)?",
-      "Is the link light on for the PXE NIC?"
+      "Can you ping the tray's BMC? Can you ping the host?",
+      "Is the link light on for the tray's management port?",
+      "Did Check TORs pass?"
     ],
     "checks": [
-      "Confirm NIC link status on the tray and the switch port",
-      "Check whether the tray received a DHCP lease",
-      "Confirm PXE is enabled and first in the boot order",
-      "Verify the switch port VLAN matches the PXE network"
+      "Ping the BMC and the host separately to see which one is down",
+      "Check the management cable and TOR port status",
+      "Look for a duplicate MAC or IP for this tray in VRX",
+      "If only the host is down, check the BMC event log and console for boot errors"
     ],
     "corrective_actions": [
-      "Reseat or replace the network cable",
-      "Correct the boot order or enable PXE on the NIC",
-      "Escalate DHCP/TFTP server issues to the network engineer"
+      "Power on the tray if it is off",
+      "Reseat or replace the management cable, or move it to a working TOR port",
+      "Fix the duplicate MAC/IP, then rerun Sync VRX Database and Dedupe MAC Addresses",
+      "Reset the BMC if it is hung (technician approval required)",
+      "Escalate to an engineer if the tray is powered and cabled but still unreachable"
     ],
-    "rerun_tests": ["OS Boot", "Network connectivity"]
+    "rerun_tests": [
+      "Get Computes Data",
+      "Run Compute Connectivity Test"
+    ],
+    "log_signatures": [
+      "Compute node unreachable",
+      "Host not responding",
+      "Compute tray unreachable"
+    ]
+  },
+  {
+    "id": "BMC_FW_UPDATE_FAILED",
+    "title": "Flash Compute Tray BMC BIOS and BIANCA",
+    "failure": "BMC firmware update failed",
+    "phase": "VRX Validation / BVT",
+    "purpose": "Verify / update BMC, BIOS, and BIANCA firmware compliance",
+    "components": [
+      "Compute tray BMC",
+      "BIOS",
+      "BIANCA firmware"
+    ],
+    "likely_causes": [
+      "Wrong or corrupted firmware package (version or checksum mismatch)",
+      "BMC lost network connection during the transfer",
+      "BMC was busy or needed a reset before flashing",
+      "Tray lost power during the flash",
+      "Flash exceeded its time limit (this step can take up to 2 hours)"
+    ],
+    "required_evidence": [
+      "What BMC firmware version is running now, and what is expected?",
+      "Did the tray lose power or network during the flash?",
+      "Is the BMC still reachable now?"
+    ],
+    "checks": [
+      "Check the current BMC firmware version",
+      "Confirm the firmware package version and checksum match the approved release",
+      "Confirm the BMC is reachable and not still mid-update",
+      "Review the flash log to see which stage failed"
+    ],
+    "corrective_actions": [
+      "Retry the flash with the verified package",
+      "Reset the BMC, then retry the flash (technician approval required)",
+      "Do not power cycle the tray while a flash may still be running",
+      "Escalate to an engineer if the BMC is unresponsive after the failed flash or the second attempt fails"
+    ],
+    "rerun_tests": [
+      "Flash Compute Tray BMC BIOS and BIANCA",
+      "Get Firmware Info",
+      "Power Cycle Computes"
+    ],
+    "log_signatures": [
+      "BMC firmware update failed",
+      "Firmware verification error",
+      "Activation timeout",
+      "Component update unsuccessful",
+      "Invalid firmware version"
+    ]
+  },
+  {
+    "id": "TOR_UNREACHABLE",
+    "title": "Check TORs",
+    "failure": "TOR unreachable",
+    "phase": "VRX Validation / BVT",
+    "purpose": "Verify switch reachability, management interfaces, and port health",
+    "components": [
+      "TOR switches",
+      "Optics",
+      "Cable cartridge paths"
+    ],
+    "likely_causes": [
+      "TOR switch is powered off or still booting",
+      "Management cable or port problem",
+      "Wrong management IP or configuration",
+      "TOR firmware mismatch or switch fault"
+    ],
+    "required_evidence": [
+      "Is the TOR powered on with normal status LEDs?",
+      "Is the link light on for the TOR's management port?",
+      "Can you ping the TOR's management IP from the test host?"
+    ],
+    "checks": [
+      "Check power and status LEDs",
+      "Check the management cable and link light",
+      "Try ping and SSH to the management IP",
+      "If console access is available, confirm the management IP configuration"
+    ],
+    "corrective_actions": [
+      "Power on the TOR or wait for it to finish booting",
+      "Reseat or replace the management cable",
+      "Correct the management IP configuration",
+      "Escalate to the network engineer if the TOR is powered and cabled but still unreachable"
+    ],
+    "rerun_tests": [
+      "Check TORs",
+      "Get TORS Data",
+      "Run Switch Connectivity Test"
+    ],
+    "log_signatures": [
+      "TOR unreachable",
+      "Switch not responding",
+      "Management interface unreachable",
+      "TOR not discovered",
+      "SSH connection failed"
+    ]
+  },
+  {
+    "id": "CC_LINK_TRAINING_FAILED",
+    "title": "Check CC (Cable Cartridge)",
+    "failure": "Link training failed",
+    "phase": "L11 / L12 Test Sequence",
+    "purpose": "Validate cartridge presence, connectivity mapping, cable routing integrity, and link consistency",
+    "components": [
+      "Cable cartridge",
+      "NVLink links",
+      "High-speed fabric"
+    ],
+    "likely_causes": [
+      "Compute or switch tray not fully seated against the cable cartridge",
+      "Damaged, bent or dirty connector",
+      "Faulty cable cartridge",
+      "NVLink switch firmware issue (for example after the switch firmware flash)"
+    ],
+    "required_evidence": [
+      "Which links failed: one tray, one switch tray, or many?",
+      "Did Flash NVLink Switch Trays Firmware pass?",
+      "Are the affected trays fully seated?"
+    ],
+    "checks": [
+      "Map the failed ports to their compute and switch trays",
+      "Failures on one compute tray point to that tray's seating",
+      "failures on one switch tray point to that switch or its firmware",
+      "Inspect the connectors on the affected trays",
+      "Compare with Check NVLMapper results for the same trays"
+    ],
+    "corrective_actions": [
+      "Reseat the affected compute or switch tray",
+      "Escalate for cable cartridge replacement if the same links keep failing after reseating",
+      "Escalate to an engineer if switch firmware is suspected"
+    ],
+    "rerun_tests": [
+      "Check CC (Cable Cartridge)",
+      "Check NVLMapper",
+      "Check P2P",
+      "Run Compute NvlBwStress"
+    ],
+    "log_signatures": [
+      "Link training failed",
+      "Signal integrity error",
+      "Link degraded",
+      "Cable cartridge unhealthy"
+    ]
+  },
+  {
+    "id": "NVLMAPPER_GPU_MISSING",
+    "title": "Check NVLMapper",
+    "failure": "Expected GPU missing",
+    "phase": "L11 / L12 Test Sequence",
+    "purpose": "Validate NVLink topology, GPU mapping, and switch mapping",
+    "components": [
+      "GPUs",
+      "NVLink switches",
+      "Cable cartridge"
+    ],
+    "likely_causes": [
+      "GPU not detected by the host at all (lost from the PCIe bus)",
+      "GPU is present but its NVLink links are down (cable cartridge or seating issue)",
+      "Compute tray not fully seated against the cable cartridge",
+      "GPU driver or fabric management software not running",
+      "GPU hardware failure"
+    ],
+    "required_evidence": [
+      "Does the host see all expected GPUs (for example the nvidia-smi GPU count)?",
+      "Did Check CC pass for this tray?",
+      "Are there XID errors on this tray?"
+    ],
+    "checks": [
+      "Compare the GPU count seen by the host with the expected count",
+      "Check the XID error log for this tray",
+      "Check Check CC and Run Compute Collect Inventory Test results for this tray"
+    ],
+    "corrective_actions": [
+      "If the host does not see the GPU, follow the XID 79 steps",
+      "If the host sees the GPU but it is missing from the topology, follow the link training steps",
+      "Escalate to an engineer if the GPU is visible and links pass but it is still missing"
+    ],
+    "rerun_tests": [
+      "Check NVLMapper",
+      "Check P2P",
+      "Run Compute Collect Inventory Test"
+    ],
+    "log_signatures": [
+      "Expected GPU missing",
+      "GPU topology mismatch",
+      "Missing GPU detected"
+    ]
+  },
+  {
+    "id": "NVL_BW_BELOW_THRESHOLD",
+    "title": "Run Compute NvlBwStress",
+    "failure": "Bandwidth below threshold",
+    "phase": "GPU / Fabric Stress Tests",
+    "purpose": "Validate NVLink fabric throughput, switch paths, and cable-cartridge paths under load",
+    "components": [
+      "GPUs",
+      "NVLink switches",
+      "Cable cartridge"
+    ],
+    "likely_causes": [
+      "Marginal NVLink link that passes basic checks but degrades under load",
+      "GPU thermal throttling during the stress test",
+      "Links running in a degraded state after training",
+      "NVLink switch tray or firmware problem"
+    ],
+    "required_evidence": [
+      "Is the low bandwidth on one GPU or tray, or across the whole rack?",
+      "Did Check CC and Check P2P pass?",
+      "Were there thermal alarms or XID errors during the test?"
+    ],
+    "checks": [
+      "Find which GPU pairs or links are below threshold",
+      "Check per-link error counters for the affected GPUs",
+      "Check GPU and switch temperatures during the test",
+      "Compare with the NvlBwStressBg610 Loop1/Loop2 results"
+    ],
+    "corrective_actions": [
+      "Reseat the tray tied to the underperforming links",
+      "Escalate for cable cartridge replacement if the same links fail repeatedly",
+      "Resolve cooling issues if throttling is seen",
+      "Escalate to an engineer if the drop is rack-wide"
+    ],
+    "rerun_tests": [
+      "Check CC (Cable Cartridge)",
+      "Check P2P",
+      "Run Compute NvlBwStress"
+    ],
+    "log_signatures": [
+      "Bandwidth below threshold",
+      "NVLink bandwidth degradation",
+      "Bandwidth loss detected",
+      "Bandwidth below expected threshold"
+    ]
+  },
+  {
+    "id": "XID_79_GPU_OFF_BUS",
+    "title": "Check For Xid Errors",
+    "failure": "XID 79 GPU has fallen off the bus",
+    "phase": "GPU / Fabric Stress Tests",
+    "purpose": "Check NVIDIA-reported GPU errors that may indicate GPU, driver, NVLink, or fabric issues",
+    "components": [
+      "GPUs",
+      "NVIDIA software stack",
+      "NVLink fabric"
+    ],
+    "likely_causes": [
+      "GPU lost its PCIe connection (seating or connector issue)",
+      "Power delivery problem to the GPU",
+      "GPU overheating",
+      "GPU hardware failure",
+      "Driver issue (less likely)"
+    ],
+    "required_evidence": [
+      "Does the GPU still show in nvidia-smi?",
+      "Were there thermal or power alarms around the time of the error?",
+      "Has the same GPU reported XID 79 before?"
+    ],
+    "checks": [
+      "Check the system log and SEL for PCIe errors around the time of the XID",
+      "Check GPU temperature and power telemetry",
+      "Reboot the tray and check whether the error repeats on the same GPU"
+    ],
+    "corrective_actions": [
+      "Reboot the tray (technician approval required)",
+      "Reseat the GPU or tray if the platform allows it",
+      "Escalate for GPU replacement if XID 79 repeats on the same GPU"
+    ],
+    "rerun_tests": [
+      "Check For Xid Errors",
+      "Run Compute Collect Inventory Test",
+      "Run Compute NvlBwStress"
+    ],
+    "log_signatures": [
+      "XID 79 GPU has fallen off the bus",
+      "XID 79",
+      "fallen off the bus"
+    ]
+  },
+  {
+    "id": "MEMORY_ECC_ERROR",
+    "title": "Run Compute Inventory Memory Check Test",
+    "failure": "ECC error detected",
+    "phase": "GPU / Fabric Stress Tests",
+    "purpose": "Verify memory population, capacity correctness, and memory health",
+    "components": [
+      "Compute memory / DIMMs"
+    ],
+    "likely_causes": [
+      "Failing memory module",
+      "Memory module not fully seated",
+      "Memory soldered to the board on this platform, so the fault is at board level"
+    ],
+    "required_evidence": [
+      "Is the error correctable or uncorrectable?",
+      "Which memory location or slot is reported?",
+      "Is the error count increasing?"
+    ],
+    "checks": [
+      "Read the SEL for the reported memory location",
+      "Check whether the error count grows over time",
+      "Rerun the memory test to see if the same location fails"
+    ],
+    "corrective_actions": [
+      "Reseat the memory module if it is socketed",
+      "Replace the module if errors repeat at the same location",
+      "If uncorrectable, stop testing on this tray and escalate"
+    ],
+    "rerun_tests": [
+      "Run Compute Inventory Memory Check Test",
+      "Power Cycle Computes"
+    ],
+    "log_signatures": [
+      "ECC error detected",
+      "ECC error"
+    ]
   }
 ]
