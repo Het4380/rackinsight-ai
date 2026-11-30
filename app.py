@@ -14,6 +14,13 @@ load_dotenv()
 app = Flask(__name__)
 app.secret_key = os.environ["FLASK_SECRET_KEY"]
 
+# Session cookie only sent over HTTPS, hidden from JavaScript, not sent to other sites
+app.config.update(
+    SESSION_COOKIE_SECURE=True,
+    SESSION_COOKIE_HTTPONLY=True,
+    SESSION_COOKIE_SAMESITE="Lax",
+)
+
 SESSIONS = {}  # browser session id -> AgentSession
 
 
@@ -52,4 +59,9 @@ def reset():
 
 
 if __name__ == "__main__":
-    app.run(port=5001, debug=False)
+    app.run(
+        host="127.0.0.1",
+        port=5001,
+        debug=False,
+        ssl_context=("certs/cert.pem", "certs/key.pem"),
+    )
