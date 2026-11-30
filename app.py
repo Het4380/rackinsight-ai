@@ -83,7 +83,7 @@ def index():
 
 @app.post("/api/chat")
 def chat():
-    if rate_limited(f"chat:{session.get('sid') or request.remote_addr}", CHAT_LIMIT):
+    if rate_limited(f"chat:{request.remote_addr}", CHAT_LIMIT):
         app.logger.warning("Chat rate limit hit from %s", request.remote_addr)
         return jsonify(error="You're sending messages too fast. Wait a moment."), 429
 
